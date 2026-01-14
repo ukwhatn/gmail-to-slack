@@ -13,17 +13,12 @@ import type {
   SlackSectionBlock,
 } from './types';
 
-/** セクションブロックの最大文字数（余裕を持たせる） */
-const MAX_SECTION_LENGTH = 2500;
-
 /** ヘッダーの最大文字数 */
 const MAX_HEADER_LENGTH = 140;
 
 /** コンテキスト要素の最大文字数 */
 const MAX_CONTEXT_LENGTH = 200;
 
-/** 長文判定の閾値（これを超えたらファイル添付） */
-const LONG_TEXT_THRESHOLD = 2000;
 
 /**
  * ドメイン親ポストをフォーマット（目立つ形式）
@@ -66,21 +61,9 @@ export function formatEmailMessage(message: GmailMessageInfo): FormattedMessage 
   const to = sanitizeAndTruncate(message.to, MAX_CONTEXT_LENGTH) || '(不明)';
   const dateStr = formatDate(message.date);
 
-  // 長文判定
+  // 本文は常にファイルとして添付
   const rawBody = message.body || '';
-  const isLongText = rawBody.length > LONG_TEXT_THRESHOLD;
-
-  // 本文（長文の場合は冒頭のみ）
-  let bodyForDisplay: string;
-  let fullBodyForFile: string | undefined;
-
-  if (isLongText) {
-    bodyForDisplay = sanitizeAndTruncate(rawBody, 500) + '\n\n_(全文はファイルを参照)_';
-    // ファイル用は制御文字除去のみ（Slackエスケープ不要）
-    fullBodyForFile = removeControlChars(rawBody);
-  } else {
-    bodyForDisplay = sanitizeAndTruncate(rawBody, MAX_SECTION_LENGTH) || '(本文なし)';
-  }
+  const fullBodyForFile = removeControlChars(rawBody) || '(本文なし)';
 
   const blocks: SlackBlock[] = [];
 
@@ -115,21 +98,11 @@ export function formatEmailMessage(message: GmailMessageInfo): FormattedMessage 
   };
   blocks.push(contextBlock);
 
-  // ディバイダー
+  // ディバイダー（本文はファイルとして添付するため、ここで終了）
   const dividerBlock: SlackDividerBlock = {
     type: 'divider',
   };
   blocks.push(dividerBlock);
-
-  // 本文
-  const bodyBlock: SlackSectionBlock = {
-    type: 'section',
-    text: {
-      type: 'mrkdwn',
-      text: bodyForDisplay,
-    },
-  };
-  blocks.push(bodyBlock);
 
   // 添付ファイル情報
   if (message.attachments.length > 0) {

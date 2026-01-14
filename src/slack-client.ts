@@ -280,8 +280,6 @@ function completeUpload(
     payload += `&thread_ts=${encodeURIComponent(threadTs)}`;
   }
 
-  console.log(`completeUpload: fileId=${fileId}, channelId=${channelId}, threadTs=${threadTs}`);
-  console.log(`completeUpload payload: ${payload}`);
 
   const options: GoogleAppsScript.URL_Fetch.URLFetchRequestOptions = {
     method: 'post',
@@ -295,7 +293,6 @@ function completeUpload(
 
   const httpResponse = UrlFetchApp.fetch(SLACK_API.FILES_COMPLETE_UPLOAD, options);
   const responseText = httpResponse.getContentText();
-  console.log(`completeUpload response: ${responseText}`);
 
   try {
     const response = JSON.parse(responseText) as Record<string, unknown>;
