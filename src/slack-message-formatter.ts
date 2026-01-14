@@ -37,15 +37,6 @@ export function formatDomainHeader(domain: string): FormattedMessage {
   };
   blocks.push(headerBlock);
 
-  const sectionBlock: SlackSectionBlock = {
-    type: 'section',
-    text: {
-      type: 'mrkdwn',
-      text: `*${safeDomain}* とのメールスレッドです。`,
-    },
-  };
-  blocks.push(sectionBlock);
-
   return {
     text: `${safeDomain} - メールスレッド`,
     blocks: blocks,
