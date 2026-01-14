@@ -98,7 +98,8 @@ export function getSlackThreadTsForDomain(domain: string): string | null {
 
   for (let i = 0; i < data.length; i++) {
     if (String(data[i][0]).toLowerCase() === lowerDomain) {
-      return data[i][1] as string;
+      // 保存時に付けた''を除去して返す
+      return String(data[i][1]).replace(/^'/, '').replace(/'$/, '');
     }
   }
 
@@ -118,7 +119,8 @@ export function saveDomainMapping(domain: string, slackThreadTs: string): void {
     return;
   }
 
-  sheet.appendRow([domain.toLowerCase(), slackThreadTs, new Date().toISOString()]);
+  // ts値を''で囲んで保存（数値解釈による精度損失を防ぐ）
+  sheet.appendRow([domain.toLowerCase(), "'" + slackThreadTs + "'", new Date().toISOString()]);
 }
 
 // =============================================================================

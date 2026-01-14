@@ -202,25 +202,42 @@ function getUploadUrl(
   filename: string,
   length: number
 ): SlackUploadUrlResult {
-  const payload = {
-    filename: filename,
-    length: length,
+  const payload =
+    `filename=${encodeURIComponent(filename)}` +
+    `&length=${encodeURIComponent(String(length))}`;
+
+  const options: GoogleAppsScript.URL_Fetch.URLFetchRequestOptions = {
+    method: 'post',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    payload: payload,
+    contentType: 'application/x-www-form-urlencoded',
+    muteHttpExceptions: true,
   };
 
-  const response = callSlackApi(token, SLACK_API.FILES_GET_UPLOAD_URL, payload);
+  const httpResponse = UrlFetchApp.fetch(SLACK_API.FILES_GET_UPLOAD_URL, options);
+  const responseText = httpResponse.getContentText();
 
-  if (!response.ok) {
+  try {
+    const response = JSON.parse(responseText) as Record<string, unknown>;
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: String(response.error || 'Failed to get upload URL'),
+      };
+    }
+    return {
+      ok: true,
+      uploadUrl: response.upload_url as string,
+      fileId: response.file_id as string,
+    };
+  } catch {
     return {
       ok: false,
-      error: String(response.error || 'Failed to get upload URL'),
+      error: `JSON parse error: ${responseText}`,
     };
   }
-
-  return {
-    ok: true,
-    uploadUrl: response.upload_url as string,
-    fileId: response.file_id as string,
-  };
 }
 
 /**
@@ -254,28 +271,50 @@ function completeUpload(
   channelId: string,
   threadTs?: string
 ): SlackFileUploadResult {
-  const payload: Record<string, unknown> = {
-    files: JSON.stringify([{ id: fileId, title: title }]),
-    channel_id: channelId,
-  };
+  // payloadを手動でURLエンコード
+  let payload =
+    `files=${encodeURIComponent(JSON.stringify([{ id: fileId, title: title }]))}` +
+    `&channel_id=${encodeURIComponent(channelId)}`;
 
   if (threadTs) {
-    payload.thread_ts = threadTs;
+    payload += `&thread_ts=${encodeURIComponent(threadTs)}`;
   }
 
-  const response = callSlackApi(token, SLACK_API.FILES_COMPLETE_UPLOAD, payload);
+  console.log(`completeUpload: fileId=${fileId}, channelId=${channelId}, threadTs=${threadTs}`);
+  console.log(`completeUpload payload: ${payload}`);
 
-  if (!response.ok) {
+  const options: GoogleAppsScript.URL_Fetch.URLFetchRequestOptions = {
+    method: 'post',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    payload: payload,
+    contentType: 'application/x-www-form-urlencoded',
+    muteHttpExceptions: true,
+  };
+
+  const httpResponse = UrlFetchApp.fetch(SLACK_API.FILES_COMPLETE_UPLOAD, options);
+  const responseText = httpResponse.getContentText();
+  console.log(`completeUpload response: ${responseText}`);
+
+  try {
+    const response = JSON.parse(responseText) as Record<string, unknown>;
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: String(response.error || 'Failed to complete upload'),
+      };
+    }
+    return {
+      ok: true,
+      fileId: fileId,
+    };
+  } catch {
     return {
       ok: false,
-      error: String(response.error || 'Failed to complete upload'),
+      error: `JSON parse error: ${responseText}`,
     };
   }
-
-  return {
-    ok: true,
-    fileId: fileId,
-  };
 }
 
 /**
