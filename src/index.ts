@@ -6,7 +6,7 @@
 
 import { getConfig } from './config';
 import { getLabeledThreads, getThreadMessages } from './gmail-service';
-import { postMessage, uploadFile } from './slack-client';
+import { postMessage, uploadFile, uploadTextAsFile } from './slack-client';
 import {
   formatDomainHeader,
   formatEmailMessage,
@@ -138,6 +138,21 @@ function processMessage(
   if (!postResult.ok) {
     console.log(`メッセージ送信失敗: ${message.subject} - ${postResult.error}`);
     return false;
+  }
+
+  // 長文本文をテキストファイルとしてアップロード
+  if (formattedMessage.fullBodyForFile) {
+    const textFileResult = uploadTextAsFile(
+      config.slackBotToken,
+      config.slackChannelId,
+      formattedMessage.fullBodyForFile,
+      `mail_body_${message.messageId.substring(0, 8)}.txt`,
+      slackThreadTs
+    );
+
+    if (!textFileResult.ok) {
+      console.log(`本文ファイルアップロード失敗: ${textFileResult.error}`);
+    }
   }
 
   // 添付ファイルをアップロード

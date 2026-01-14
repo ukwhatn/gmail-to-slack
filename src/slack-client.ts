@@ -24,7 +24,7 @@ const RETRY_CONFIG = {
 } as const;
 
 /**
- * Slackにメッセージを送信
+ * Slackにメッセージを送信（Block Kit失敗時はシンプルテキストでリトライ）
  */
 export function postMessage(
   token: string,
@@ -33,14 +33,57 @@ export function postMessage(
   blocks?: SlackBlock[],
   threadTs?: string
 ): SlackPostResult {
+  // Block Kitありで試行
+  if (blocks && blocks.length > 0) {
+    const payload: Record<string, unknown> = {
+      channel: channelId,
+      text: text,
+      blocks: blocks,
+    };
+
+    if (threadTs) {
+      payload.thread_ts = threadTs;
+    }
+
+    const response = callSlackApi(token, SLACK_API.CHAT_POST_MESSAGE, payload);
+
+    if (response.ok) {
+      return {
+        ok: true,
+        ts: response.ts as string,
+        channel: response.channel as string,
+      };
+    }
+
+    // invalid_blocksエラーの場合、シンプルテキストでリトライ
+    if (response.error === 'invalid_blocks') {
+      console.log('Block Kit failed, retrying with simple text...');
+      return postMessageSimple(token, channelId, text, threadTs);
+    }
+
+    return {
+      ok: false,
+      error: String(response.error || 'Unknown error'),
+    };
+  }
+
+  // Block Kitなしの場合
+  return postMessageSimple(token, channelId, text, threadTs);
+}
+
+/**
+ * シンプルテキストでメッセージ送信
+ */
+function postMessageSimple(
+  token: string,
+  channelId: string,
+  text: string,
+  threadTs?: string
+): SlackPostResult {
   const payload: Record<string, unknown> = {
     channel: channelId,
     text: text,
   };
-
-  if (blocks) {
-    payload.blocks = blocks;
-  }
 
   if (threadTs) {
     payload.thread_ts = threadTs;
@@ -60,6 +103,50 @@ export function postMessage(
     ts: response.ts as string,
     channel: response.channel as string,
   };
+}
+
+/**
+ * テキストコンテンツをファイルとしてアップロード
+ */
+export function uploadTextAsFile(
+  token: string,
+  channelId: string,
+  content: string,
+  filename: string,
+  threadTs?: string
+): SlackFileUploadResult {
+  const blob = Utilities.newBlob(content, 'text/plain', filename);
+  const bytes = blob.getBytes();
+  const fileSize = bytes.length;
+
+  // Step 1: アップロードURL取得
+  const urlResult = getUploadUrl(token, filename, fileSize);
+  if (!urlResult.ok || !urlResult.uploadUrl || !urlResult.fileId) {
+    return {
+      ok: false,
+      error: urlResult.error || 'Failed to get upload URL',
+    };
+  }
+
+  // Step 2: ファイルをアップロード
+  const uploadSuccess = uploadToUrl(urlResult.uploadUrl, blob, 'text/plain');
+  if (!uploadSuccess) {
+    return {
+      ok: false,
+      error: 'Failed to upload file content',
+    };
+  }
+
+  // Step 3: アップロード完了・チャンネル共有
+  const completeResult = completeUpload(
+    token,
+    urlResult.fileId,
+    filename,
+    channelId,
+    threadTs
+  );
+
+  return completeResult;
 }
 
 /**

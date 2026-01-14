@@ -104,4 +104,6 @@ export type SlackBlock =
 export interface FormattedMessage {
   text: string;
   blocks: SlackBlock[];
+  /** 長文の場合、ファイル添付用の全文 */
+  fullBodyForFile?: string;
 }
